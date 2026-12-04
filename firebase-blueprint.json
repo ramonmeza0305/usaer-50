@@ -1,0 +1,76 @@
+{
+  "entities": {
+    "SurveyResponse": {
+      "title": "SurveyResponse",
+      "description": "Respuesta anónima de un docente de educación primaria al cuestionario de 20 ítems de autorreflexión (escala 0 a 3).",
+      "type": "object",
+      "properties": {
+        "answers": {
+          "type": "array",
+          "description": "Arreglo de exactamente 20 respuestas enteras (0 = Nunca, 1 = Pocas veces al mes, 2 = 1 o 2 veces por semana, 3 = Casi todos / Todos los días)."
+        },
+        "subscales": {
+          "type": "object",
+          "description": "Puntajes calculados por dimensión: exhaustion (0-24), depersonalization (0-18), accomplishment (0-18)."
+        },
+        "sessionCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador de la sesión o escuela del taller."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo asignada por el servidor en el momento del envío."
+        }
+      },
+      "required": ["answers", "subscales", "sessionCode", "createdAt"]
+    },
+    "WorkshopSetting": {
+      "title": "WorkshopSetting",
+      "description": "Configuración pública de la sesión activa del taller de la USAER 50.",
+      "type": "object",
+      "properties": {
+        "activeSessionCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Código de sesión activo para nuevas capturas."
+        },
+        "activeSessionLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nombre legible de la sesión o escuela."
+        },
+        "isOpen": {
+          "type": "boolean",
+          "description": "Indica si el cuestionario está recibiendo respuestas."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Última actualización asignada por el servidor."
+        }
+      },
+      "required": ["activeSessionCode", "activeSessionLabel", "isOpen", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/responses/{responseId}": {
+      "schema": {
+        "$ref": "#/entities/SurveyResponse"
+      },
+      "description": "Colección de respuestas anónimas enviadas por docentes. Creación abierta validada; lectura y eliminación exclusivas para el administrador."
+    },
+    "/settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/WorkshopSetting"
+      },
+      "description": "Configuración de sesión activa del taller (/settings/workshop). Lectura pública sin datos personales; escritura exclusiva para el administrador."
+    }
+  }
+}

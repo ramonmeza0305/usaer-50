@@ -1,0 +1,124 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'rmezag@bcedu.mx'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isValidAnswerValue(val) {
+      return val is int && val >= 0 && val <= 3;
+    }
+
+    function isValidAnswersList(answers) {
+      return answers is list
+        && answers.size() == 20
+        && isValidAnswerValue(answers[0])
+        && isValidAnswerValue(answers[1])
+        && isValidAnswerValue(answers[2])
+        && isValidAnswerValue(answers[3])
+        && isValidAnswerValue(answers[4])
+        && isValidAnswerValue(answers[5])
+        && isValidAnswerValue(answers[6])
+        && isValidAnswerValue(answers[7])
+        && isValidAnswerValue(answers[8])
+        && isValidAnswerValue(answers[9])
+        && isValidAnswerValue(answers[10])
+        && isValidAnswerValue(answers[11])
+        && isValidAnswerValue(answers[12])
+        && isValidAnswerValue(answers[13])
+        && isValidAnswerValue(answers[14])
+        && isValidAnswerValue(answers[15])
+        && isValidAnswerValue(answers[16])
+        && isValidAnswerValue(answers[17])
+        && isValidAnswerValue(answers[18])
+        && isValidAnswerValue(answers[19]);
+    }
+
+    function isValidSubscales(subscales, answers) {
+      return subscales is map
+        && subscales.keys().hasAll(['exhaustion', 'depersonalization', 'accomplishment'])
+        && subscales.keys().hasOnly(['exhaustion', 'depersonalization', 'accomplishment'])
+        && subscales.exhaustion is int
+        && subscales.depersonalization is int
+        && subscales.accomplishment is int
+        && subscales.exhaustion == (answers[0] + answers[1] + answers[2] + answers[3] + answers[4] + answers[5] + answers[6] + answers[7])
+        && subscales.depersonalization == (answers[8] + answers[9] + answers[10] + answers[11] + answers[12] + answers[13])
+        && subscales.accomplishment == (answers[14] + answers[15] + answers[16] + answers[17] + answers[18] + answers[19]);
+    }
+
+    function isValidSurveyResponse(data) {
+      return data.keys().hasAll(['answers', 'subscales', 'sessionCode', 'createdAt'])
+        && data.keys().hasOnly(['answers', 'subscales', 'sessionCode', 'createdAt'])
+        && data.sessionCode is string
+        && data.sessionCode.size() >= 1
+        && data.sessionCode.size() <= 40
+        && data.sessionCode.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidAnswersList(data.answers)
+        && isValidSubscales(data.subscales, data.answers)
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isValidWorkshopSetting(data) {
+      return data.keys().hasAll(['activeSessionCode', 'activeSessionLabel', 'isOpen', 'updatedAt'])
+        && data.keys().hasOnly(['activeSessionCode', 'activeSessionLabel', 'isOpen', 'updatedAt'])
+        && data.activeSessionCode is string
+        && data.activeSessionCode.size() >= 1
+        && data.activeSessionCode.size() <= 40
+        && data.activeSessionCode.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.activeSessionLabel is string
+        && data.activeSessionLabel.size() >= 1
+        && data.activeSessionLabel.size() <= 80
+        && data.isOpen is bool
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    match /responses/{responseId} {
+      // Anonymous teacher submission: strictly validated, zero PII, immutable
+      allow create: if isValidId(responseId) && isValidSurveyResponse(incoming());
+      // Only verified administrator can read or delete responses
+      allow get: if isValidId(responseId) && isAdmin();
+      allow list: if isAdmin();
+      allow update: if false;
+      allow delete: if isValidId(responseId) && isAdmin();
+    }
+
+    match /settings/{settingId} {
+      // Public single workshop configuration document (no PII)
+      allow get: if isValidId(settingId) && settingId == 'workshop';
+      allow list: if false;
+      allow create: if isValidId(settingId) && settingId == 'workshop' && isAdmin() && isValidWorkshopSetting(incoming());
+      allow update: if isValidId(settingId) && settingId == 'workshop' && isAdmin() && isValidWorkshopSetting(incoming());
+      allow delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

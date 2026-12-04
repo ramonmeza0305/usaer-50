@@ -1,0 +1,6 @@
+{
+  "name": "USAER 50 · Cuestionario de Bienestar Docente",
+  "description": "Herramienta anónima de autorreflexión para docentes de educación primaria y panel de resultados para el psicólogo de la USAER 50.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
